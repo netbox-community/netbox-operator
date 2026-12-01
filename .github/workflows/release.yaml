@@ -104,7 +104,7 @@ jobs:
         run: |
           echo "Created PR #${{ steps.cpr.outputs.pull-request-number }}: ${{ steps.cpr.outputs.pull-request-url }}"
           echo "Commits verified: ${{ steps.cpr.outputs.pull-request-commits-verified }}"
-          gh pr merge "${{ steps.cpr.outputs.pull-request-number }}" --merge --delete-branch
+          gh pr merge "${{ steps.cpr.outputs.pull-request-number }}" --squash --delete-branch
 
       - name: Create GitHub Release
         env:
