@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.3.0] - 2026-12-01
+
+<!-- Release notes generated using configuration in .github/release.yml at f5a783223f3b52238dd6bfe32f2c2afe4b4a4ce3 -->
+
+## What's Changed
+### Contributions
+* Add Vlan and VlanClaim support by @flynn-nrg in https://github.com/netbox-community/netbox-operator/pull/618
+* update stalebot rules by @alexandernorth in https://github.com/netbox-community/netbox-operator/pull/671
+* added wait check for redis pod, added logs to capture the failure rea… by @ehsanmpd in https://github.com/netbox-community/netbox-operator/pull/654
+* Build(deps): bump actions/setup-go from 7.0.0 to 7.1.0 in the github-actions group across 1 directory by @dependabot[bot] in https://github.com/netbox-community/netbox-operator/pull/673
+* Build(deps): bump the go-dependencies group across 1 directory with 23 updates by @dependabot[bot] in https://github.com/netbox-community/netbox-operator/pull/676
+* Support custom field types other than text by @MicleMaslow in https://github.com/netbox-community/netbox-operator/pull/642
+* Fix/signed release by @MaIT-HA in https://github.com/netbox-community/netbox-operator/pull/677
+* Fix/merge release mr by @MaIT-HA in https://github.com/netbox-community/netbox-operator/pull/679
+
+## New Contributors
+* @MicleMaslow made their first contribution in https://github.com/netbox-community/netbox-operator/pull/642
+
+**Full Changelog**: https://github.com/netbox-community/netbox-operator/compare/v0.2.79...v0.3.0
+
+[Full Release](https://github.com/netbox-community/netbox-operator/releases/tag/v0.3.0)
+
+---
+
 ## [v0.2.79] - 2026-11-16
 
 <!-- Release notes generated using configuration in .github/release.yml at a61f970f8a86aa7c2c46e823d11c5a8ac1455697 -->
