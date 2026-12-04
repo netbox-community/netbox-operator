@@ -74,6 +74,27 @@ for i in {001..100}; do
 done
 ```
 
+## Running the tests locally
+
+- Unit tests: `make test` runs the tests in `pkg/` with mocked NetBox interfaces. No cluster required.
+- Integration tests: `make integration-test` runs the controller tests in `internal/controller/` against envtest (a local API server, no NetBox).
+- End-to-end tests: `make test-e2e` runs the [chainsaw] tests in `tests/e2e/` against the cluster in your current kube context.
+
+[chainsaw]: https://kyverno.github.io/chainsaw/
+
+The e2e tests expect a Kubernetes cluster with NetBox and the NetBox Operator already deployed and wired up, and they rely on the test data loaded into NetBox at deployment time. `make test-e2e` only re-runs the tests against whatever is currently deployed, so it is the fast loop while writing tests, but it will fail if a previous run has already consumed resources in NetBox.
+
+To get a clean state, use one of the NetBox version matrix targets:
+
+```sh
+make test-e2e-3.7.8
+make test-e2e-4.0.11
+make test-e2e-4.1.10
+make test-e2e-4.4.9
+```
+
+Each of these reuses the existing kind cluster (or creates it if missing), reinstalls NetBox at the given version with fresh test data, redeploys the operator, and then runs the e2e tests.
+
 # ASN Management
 
 NetBox Operator supports managing [ASNs (Autonomous System Numbers)](https://github.com/netbox-community/netbox/blob/main/docs/models/ipam/asn.md) through two custom resources:
@@ -143,7 +164,7 @@ The same applies if you use parentPrefixSelector with PrefixClaims. The above ex
 NetBox Operator supports managing [VLANs](https://github.com/netbox-community/netbox/blob/main/docs/models/ipam/vlan.md) through two custom resources:
 
 - **Vlan**: Represents a single VLAN in NetBox. Similar to an IpAddress, it manages the lifecycle of a specific VLAN (`vid`, `site`, `tenant`, `status`) using the CR's Kubernetes object name as the NetBox VLAN name.
-- **VlanClaim**: Claims a VID for a VLAN, either an exact `vid` or the next free one from a `vidRangeStart`/`vidRangeEnd` range. Similar to IpAddressClaim, it creates a child Vlan CR with the assigned VID. VID allocation is scoped to `.spec.site` since VLAN IDs are commonly only unique within a site.
+- **VlanClaim**: Claims the next free VID for a VLAN from a `vidRangeStart`/`vidRangeEnd` range. Similar to IpAddressClaim, it creates a child Vlan CR with the assigned VID. VID allocation is scoped to `.spec.site` since VLAN IDs are commonly only unique within a site.
 
 ## Example: Claiming a VLAN
 
@@ -151,7 +172,7 @@ NetBox Operator supports managing [VLANs](https://github.com/netbox-community/ne
 2. Wait for ready condition: `kubectl wait vlanclaim vlanclaim-sample --for=condition=Ready`
 3. List VlanClaim and Vlan resources: `kubectl get vlnc,vln`
 
-`vid` and `vidRangeStart`/`vidRangeEnd` are mutually exclusive on `VlanClaim` — set exactly one form. When a range is used, the operator picks the next free VID in NetBox from that range.
+The operator picks the next free VID in NetBox from the `vidRangeStart`/`vidRangeEnd` range. To claim a specific VID, set both bounds to the same value.
 
 Restoration (via `preserveInNetbox: true`) works the same way as for IP Addresses and Prefixes — the VLAN is preserved in NetBox upon CR deletion and can be reclaimed when the VlanClaim is re-created.
 
@@ -219,6 +240,19 @@ For the monitoring of the state of the CRs reconciled by the operator [kube stat
 
 `.spec.tenant` is the tenant that is assigned to the resource in NetBox.
 `.spec.parentPrefixSelector.tenant` is used by a Claim Controller (e.g. the controller of PrefixClaim) to find a suitable Prefix to get e.g. a Prefix from.
+
+## How to set Custom Fields of non-text types?
+
+The values in `.spec.customFields` are strings. For Custom Fields of type integer, boolean, json, multiselect, object and multiobject the value is parsed as JSON, values which aren't valid JSON are sent as strings. To store a string in a json Custom Field, quote it:
+
+```yaml
+customFields:
+  vlanId: "42"
+  managed: "true"
+  environments: '["production", "staging"]'
+  owner: '{"team": "network", "contact": "noc@example.com"}'
+  note: '"42"'
+```
 
 # Contributing
 

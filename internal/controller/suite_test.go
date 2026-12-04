@@ -72,6 +72,7 @@ var mockVlanGroupListRequest *mock_interfaces.MockIpamVlanGroupsListRequest
 var mockVlanGroupCreateRequest *mock_interfaces.MockIpamVlanGroupsCreateRequest
 var mockVlanGroupUpdateRequest *mock_interfaces.MockIpamVlanGroupsUpdateRequest
 var mockVlanGroupDestroyRequest *mock_interfaces.MockIpamVlanGroupsDestroyRequest
+var mockVlanClaimIpam *mock_interfaces.MockIpamInterface
 
 // Separate MockVpnAPI instances per reconciler, mirroring the ipamMockIpAddress/
 // ipamMockIpAddressClaim split above: both L2VPNReconciler and L2VPNClaimReconciler
@@ -154,6 +155,7 @@ var _ = BeforeSuite(func() {
 	mockVlanGroupCreateRequest = mock_interfaces.NewMockIpamVlanGroupsCreateRequest(mockCtrl)
 	mockVlanGroupUpdateRequest = mock_interfaces.NewMockIpamVlanGroupsUpdateRequest(mockCtrl)
 	mockVlanGroupDestroyRequest = mock_interfaces.NewMockIpamVlanGroupsDestroyRequest(mockCtrl)
+	mockVlanClaimIpam = mock_interfaces.NewMockIpamInterface(mockCtrl)
 	mockVpnAPI = mock_interfaces.NewMockVpnAPI(mockCtrl)
 	mockVpnListRequest = mock_interfaces.NewMockVpnL2vpnsListRequest(mockCtrl)
 	mockVpnCreateRequest = mock_interfaces.NewMockVpnL2vpnsCreateRequest(mockCtrl)
@@ -222,6 +224,7 @@ var _ = BeforeSuite(func() {
 		EventStatusRecorder: NewEventStatusRecorder(k8sManager.GetEventRecorderFor("vlan-claim-controller")), //nolint:staticcheck // using deprecated API until controller-runtime migration is complete
 		NetboxClient: api.NewNetboxCompositeClient(
 			&api.NetboxClientV3{
+				Ipam:    mockVlanClaimIpam,
 				Tenancy: tenancyMock,
 				Dcim:    dcimMock,
 			},
