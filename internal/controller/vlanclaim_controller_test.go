@@ -28,7 +28,14 @@ import (
 	"github.com/swisscom/leaselocker"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apismeta "k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/client-go/tools/record"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	netboxv1 "github.com/netbox-community/netbox-operator/api/v1"
 )
@@ -298,4 +305,91 @@ var _ = Describe("VlanClaim Controller", Ordered, func() {
 			netboxv1.VlanClaimStatus{},
 			true),
 	)
+})
+
+var _ = Describe("VlanClaim ownership of the Vlan CR", func() {
+	const name = "ownership-test"
+	const namespace = "default"
+
+	newClaim := func() *netboxv1.VlanClaim {
+		return &netboxv1.VlanClaim{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:       name,
+				Namespace:  namespace,
+				UID:        "claim-uid",
+				Finalizers: []string{VlanClaimFinalizerName},
+			},
+		}
+	}
+
+	// newVlan returns the Vlan CR with the claim's name, controlled by owner
+	newVlan := func(owner *netboxv1.VlanClaim) *netboxv1.Vlan {
+		vlan := &netboxv1.Vlan{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+			Status: netboxv1.VlanStatus{
+				Conditions: []metav1.Condition{{
+					Type:               netboxv1.ConditionVlanReadyTrue.Type,
+					Status:             metav1.ConditionTrue,
+					Reason:             netboxv1.ConditionVlanReadyTrue.Reason,
+					LastTransitionTime: metav1.Now(),
+				}},
+			},
+		}
+		Expect(controllerutil.SetControllerReference(owner, vlan, scheme.Scheme)).To(Succeed())
+		return vlan
+	}
+
+	otherOwner := &netboxv1.VlanClaim{ObjectMeta: metav1.ObjectMeta{Name: "other-claim", Namespace: namespace, UID: "other-uid"}}
+
+	newReconciler := func(objs ...client.Object) *VlanClaimReconciler {
+		return &VlanClaimReconciler{
+			Client: fake.NewClientBuilder().
+				WithScheme(scheme.Scheme).
+				WithStatusSubresource(&netboxv1.VlanClaim{}, &netboxv1.Vlan{}).
+				WithObjects(objs...).
+				Build(),
+			Scheme:              scheme.Scheme,
+			EventStatusRecorder: NewEventStatusRecorder(record.NewFakeRecorder(10)),
+		}
+	}
+
+	deleteClaimAndReconcile := func(r *VlanClaimReconciler, claim *netboxv1.VlanClaim) ctrl.Result {
+		Expect(r.Delete(context.Background(), claim)).To(Succeed())
+		result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(claim)})
+		Expect(err).NotTo(HaveOccurred())
+		return result
+	}
+
+	It("deletes the Vlan CR controlled by the claim on claim deletion", func() {
+		claim := newClaim()
+		r := newReconciler(claim, newVlan(claim))
+
+		result := deleteClaimAndReconcile(r, claim)
+
+		Expect(result.Requeue).To(BeTrue()) //nolint:staticcheck // the controller requeues until the Vlan CR is gone
+		err := r.Get(context.Background(), client.ObjectKeyFromObject(claim), &netboxv1.Vlan{})
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+	})
+
+	It("keeps a Vlan CR with the claim's name controlled by another owner on claim deletion", func() {
+		claim := newClaim()
+		r := newReconciler(claim, newVlan(otherOwner))
+
+		deleteClaimAndReconcile(r, claim)
+
+		Expect(r.Get(context.Background(), client.ObjectKeyFromObject(claim), &netboxv1.Vlan{})).To(Succeed())
+		// the finalizer was removed, so the claim is gone
+		err := r.Get(context.Background(), client.ObjectKeyFromObject(claim), &netboxv1.VlanClaim{})
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+	})
+
+	It("doesn't report the claim as ready from a ready Vlan CR controlled by another owner", func() {
+		claim := newClaim()
+		r := newReconciler(claim, newVlan(otherOwner))
+
+		_, err := r.updateStatus(context.Background(), claim, claim.DeepCopy(), client.ObjectKeyFromObject(claim), ctrl.Result{}, nil)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(apismeta.IsStatusConditionFalse(claim.Status.Conditions, netboxv1.ConditionVlanClaimReadyFalse.Type)).To(BeTrue())
+	})
 })
