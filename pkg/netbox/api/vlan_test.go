@@ -131,6 +131,43 @@ func TestVlan(t *testing.T) {
 		assert.Equal(t, name, actual.Name)
 	})
 
+	t.Run("reserve new vlan with non-text custom field", func(t *testing.T) {
+		mockIpamAPI := mock_interfaces.NewMockIpamAPI(ctrl)
+		mockCreateRequest := mock_interfaces.NewMockIpamVlansCreateRequest(ctrl)
+		mockListRequest := mock_interfaces.NewMockIpamVlansListRequest(ctrl)
+
+		mockIpamAPI.EXPECT().IpamVlansList(gomock.Any()).Return(mockListRequest)
+		mockListRequest.EXPECT().Vid([]int32{vid}).Return(mockListRequest)
+		mockListRequest.EXPECT().Execute().Return(&v4client.PaginatedVLANList{Results: []v4client.VLAN{}}, &http.Response{StatusCode: 200, Body: http.NoBody}, nil)
+
+		// capture the request to check the custom fields
+		var customFields map[string]interface{}
+		mockIpamAPI.EXPECT().IpamVlansCreate(gomock.Any()).Return(mockCreateRequest)
+		mockCreateRequest.EXPECT().
+			WritableVLANRequest(gomock.Any()).
+			Do(func(req v4client.WritableVLANRequest) { customFields = req.GetCustomFields() }).
+			Return(mockCreateRequest)
+		expectedResp := expectedVlan()
+		mockCreateRequest.EXPECT().Execute().Return(&expectedResp, &http.Response{StatusCode: 201, Body: http.NoBody}, nil)
+
+		compositeClient := &NetboxCompositeClient{
+			clientV4: &NetboxClientV4{IpamAPI: mockIpamAPI},
+			clientV3: &NetboxClientV3{Extras: mockCustomFieldTypes(ctrl, map[string]string{"json": "json"})},
+		}
+
+		_, _, err := compositeClient.ReserveOrUpdateVlan(context.TODO(),
+			&models.Vlan{
+				Name: name,
+				Vid:  vid,
+				Metadata: &models.NetboxMetadata{
+					Custom: map[string]string{"json": `{"key": "value"}`},
+				},
+			}, &netboxv1.Vlan{})
+
+		AssertNil(t, err)
+		assert.Equal(t, map[string]interface{}{"json": map[string]interface{}{"key": "value"}}, customFields)
+	})
+
 	t.Run("restoration hash mismatch", func(t *testing.T) {
 		mockIpamAPI := mock_interfaces.NewMockIpamAPI(ctrl)
 		mockListRequest := mock_interfaces.NewMockIpamVlansListRequest(ctrl)

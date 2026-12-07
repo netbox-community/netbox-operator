@@ -28,7 +28,14 @@ import (
 	"github.com/swisscom/leaselocker"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apismeta "k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/client-go/tools/record"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	netboxv1 "github.com/netbox-community/netbox-operator/api/v1"
 )
@@ -288,4 +295,91 @@ var _ = Describe("L2VPNClaim Controller", Ordered, func() {
 			netboxv1.L2VPNClaimStatus{},
 			true),
 	)
+})
+
+var _ = Describe("L2VPNClaim ownership of the L2VPN CR", func() {
+	const name = "l2vpn-ownership-test"
+	const namespace = "default"
+
+	newClaim := func() *netboxv1.L2VPNClaim {
+		return &netboxv1.L2VPNClaim{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:       name,
+				Namespace:  namespace,
+				UID:        "claim-uid",
+				Finalizers: []string{L2VPNClaimFinalizerName},
+			},
+		}
+	}
+
+	// newL2VPN returns the L2VPN CR with the claim's name, controlled by owner
+	newL2VPN := func(owner *netboxv1.L2VPNClaim) *netboxv1.L2VPN {
+		l2vpn := &netboxv1.L2VPN{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+			Status: netboxv1.L2VPNStatus{
+				Conditions: []metav1.Condition{{
+					Type:               netboxv1.ConditionL2VPNReadyTrue.Type,
+					Status:             metav1.ConditionTrue,
+					Reason:             netboxv1.ConditionL2VPNReadyTrue.Reason,
+					LastTransitionTime: metav1.Now(),
+				}},
+			},
+		}
+		Expect(controllerutil.SetControllerReference(owner, l2vpn, scheme.Scheme)).To(Succeed())
+		return l2vpn
+	}
+
+	otherOwner := &netboxv1.L2VPNClaim{ObjectMeta: metav1.ObjectMeta{Name: "other-claim", Namespace: namespace, UID: "other-uid"}}
+
+	newReconciler := func(objs ...client.Object) *L2VPNClaimReconciler {
+		return &L2VPNClaimReconciler{
+			Client: fake.NewClientBuilder().
+				WithScheme(scheme.Scheme).
+				WithStatusSubresource(&netboxv1.L2VPNClaim{}, &netboxv1.L2VPN{}).
+				WithObjects(objs...).
+				Build(),
+			Scheme:              scheme.Scheme,
+			EventStatusRecorder: NewEventStatusRecorder(record.NewFakeRecorder(10)),
+		}
+	}
+
+	deleteClaimAndReconcile := func(r *L2VPNClaimReconciler, claim *netboxv1.L2VPNClaim) ctrl.Result {
+		Expect(r.Delete(context.Background(), claim)).To(Succeed())
+		result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(claim)})
+		Expect(err).NotTo(HaveOccurred())
+		return result
+	}
+
+	It("deletes the L2VPN CR controlled by the claim on claim deletion", func() {
+		claim := newClaim()
+		r := newReconciler(claim, newL2VPN(claim))
+
+		result := deleteClaimAndReconcile(r, claim)
+
+		Expect(result.Requeue).To(BeTrue()) //nolint:staticcheck // the controller requeues until the L2VPN CR is gone
+		err := r.Get(context.Background(), client.ObjectKeyFromObject(claim), &netboxv1.L2VPN{})
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+	})
+
+	It("keeps a L2VPN CR with the claim's name controlled by another owner on claim deletion", func() {
+		claim := newClaim()
+		r := newReconciler(claim, newL2VPN(otherOwner))
+
+		deleteClaimAndReconcile(r, claim)
+
+		Expect(r.Get(context.Background(), client.ObjectKeyFromObject(claim), &netboxv1.L2VPN{})).To(Succeed())
+		// the finalizer was removed, so the claim is gone
+		err := r.Get(context.Background(), client.ObjectKeyFromObject(claim), &netboxv1.L2VPNClaim{})
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+	})
+
+	It("doesn't report the claim as ready from a ready L2VPN CR controlled by another owner", func() {
+		claim := newClaim()
+		r := newReconciler(claim, newL2VPN(otherOwner))
+
+		_, err := r.updateStatus(context.Background(), claim, claim.DeepCopy(), client.ObjectKeyFromObject(claim), ctrl.Result{}, nil)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(apismeta.IsStatusConditionFalse(claim.Status.Conditions, netboxv1.ConditionL2VPNClaimReadyFalse.Type)).To(BeTrue())
+	})
 })
