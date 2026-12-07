@@ -22,7 +22,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"math"
 	"strconv"
 	"strings"
 
@@ -95,9 +94,6 @@ func (r *VlanGroupReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		}
 
 		if !o.Spec.PreserveInNetbox {
-			if o.Status.VlanGroupId > math.MaxInt32 {
-				return ctrl.Result{}, fmt.Errorf("reconciliation of vlan groups with id's larger than 2147483647 is not supported")
-			}
 			if err := r.NetboxClient.DeleteVlanGroup(ctx, int32(o.Status.VlanGroupId)); err != nil {
 				return ctrl.Result{}, NewDomainError("failed to delete vlan group in netbox: %w", err)
 			}

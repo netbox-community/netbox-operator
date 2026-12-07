@@ -22,7 +22,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"time"
 
@@ -160,9 +159,6 @@ func vlanGroupDecodeBugFallback(httpResp *http.Response, err error) (body []byte
 // has no "scope is unset" query option.
 func (c *NetboxCompositeClient) getVlanGroup(ctx context.Context, vlanGroup *models.VlanGroup, vlanGroupId int64) (*v4client.PaginatedVLANGroupList, error) {
 	if vlanGroupId != 0 {
-		if vlanGroupId > math.MaxInt32 {
-			return nil, fmt.Errorf("reconciliation of vlan groups with id's larger than 2147483647 is not supported")
-		}
 		resp, err := c.listVlanGroups(c.clientV4.IpamAPI.IpamVlanGroupsList(ctx).Id([]int32{int32(vlanGroupId)}))
 		if err != nil {
 			return nil, err

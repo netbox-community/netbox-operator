@@ -22,7 +22,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -98,9 +97,6 @@ func (r *VlanReconciler) Reconcile(ctx context.Context, req ctrl.Request) (recon
 		}
 
 		if !o.Spec.PreserveInNetbox {
-			if o.Status.VlanId > math.MaxInt32 {
-				return ctrl.Result{}, fmt.Errorf("reconciliation of vlans with id's larger than 2147483647 is not supported")
-			}
 			if err := r.NetboxClient.DeleteVlan(ctx, int32(o.Status.VlanId)); err != nil {
 				return ctrl.Result{}, NewDomainError("failed to delete vlan in netbox: %w", err)
 			}
