@@ -140,6 +140,7 @@ var _ = Describe("VlanGroup Controller", Ordered, func() {
 			},
 			[]func(*mock_interfaces.MockIpamVlanGroupsListRequest, chan error){
 				mockVlanGroupListRequestByName,
+				mockVlanGroupListRequestById,
 				mockVlanGroupListRequestExecuteEmpty,
 			},
 			[]func(*mock_interfaces.MockIpamVlanGroupsCreateRequest, chan error){
@@ -159,6 +160,7 @@ var _ = Describe("VlanGroup Controller", Ordered, func() {
 			},
 			[]func(*mock_interfaces.MockIpamVlanGroupsListRequest, chan error){
 				mockVlanGroupListRequestByName,
+				mockVlanGroupListRequestById,
 				mockVlanGroupListRequestExecuteExisting,
 			},
 			[]func(*mock_interfaces.MockIpamVlanGroupsCreateRequest, chan error){},
@@ -177,6 +179,7 @@ var _ = Describe("VlanGroup Controller", Ordered, func() {
 			},
 			[]func(*mock_interfaces.MockIpamVlanGroupsListRequest, chan error){
 				mockVlanGroupListRequestByName,
+				mockVlanGroupListRequestById,
 				mockVlanGroupListRequestExecuteExisting,
 			},
 			[]func(*mock_interfaces.MockIpamVlanGroupsCreateRequest, chan error){},

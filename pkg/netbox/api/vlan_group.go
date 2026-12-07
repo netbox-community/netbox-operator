@@ -22,18 +22,20 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"time"
 
 	v4client "github.com/netbox-community/go-netbox/v4"
 	netboxv1 "github.com/netbox-community/netbox-operator/api/v1"
 
+	"github.com/netbox-community/netbox-operator/pkg/netbox/interfaces"
 	"github.com/netbox-community/netbox-operator/pkg/netbox/models"
 	"github.com/netbox-community/netbox-operator/pkg/netbox/utils"
 )
 
 func (c *NetboxCompositeClient) ReserveOrUpdateVlanGroup(ctx context.Context, vlanGroup *models.VlanGroup, vlanGroupV1 *netboxv1.VlanGroup) (resp *v4client.VLANGroup, isUpToDate bool, err error) {
-	responseVlanGroupList, err := c.getVlanGroup(ctx, vlanGroup)
+	responseVlanGroupList, err := c.getVlanGroup(ctx, vlanGroup, vlanGroupV1.Status.VlanGroupId)
 	if err != nil {
 		return nil, false, err
 	}
@@ -55,10 +57,9 @@ func (c *NetboxCompositeClient) ReserveOrUpdateVlanGroup(ctx context.Context, vl
 
 	if vlanGroup.Metadata != nil {
 		desiredVlanGroup.SetDescription(TruncateDescription(vlanGroup.Metadata.Description))
-		// Convert map[string]string to map[string]interface{}
-		customFields := make(map[string]interface{}, len(vlanGroup.Metadata.Custom))
-		for k, v := range vlanGroup.Metadata.Custom {
-			customFields[k] = v
+		customFields, err := c.convertCustomFields(vlanGroup.Metadata.Custom)
+		if err != nil {
+			return nil, false, err
 		}
 		desiredVlanGroup.SetCustomFields(customFields)
 		if vlanGroup.Metadata.Site != "" {
@@ -68,6 +69,10 @@ func (c *NetboxCompositeClient) ReserveOrUpdateVlanGroup(ctx context.Context, vl
 			}
 			desiredVlanGroup.SetScopeType("dcim.site")
 			desiredVlanGroup.SetScopeId(int32(siteDetails.Id))
+		} else {
+			// clear the scope in case the site was removed from the spec
+			desiredVlanGroup.SetScopeTypeNil()
+			desiredVlanGroup.SetScopeIdNil()
 		}
 		if vlanGroup.Metadata.Tenant != "" {
 			tenantDetails, err := c.getTenantDetails(vlanGroup.Metadata.Tenant)
@@ -144,13 +149,29 @@ func vlanGroupDecodeBugFallback(httpResp *http.Response, err error) (body []byte
 	return apiErr.Body(), true
 }
 
-// getVlanGroup looks up the NetBox VLAN Group matching vlanGroup by its
-// unique (site, name) pair. NetBox only enforces name (and slug) uniqueness
-// within a scope, so name alone isn't enough to identify a single group.
-// When vlanGroup has no site, the result is filtered to groups that also
-// have no scope, since NetBox's site filter has no "scope is unset" query
-// option.
-func (c *NetboxCompositeClient) getVlanGroup(ctx context.Context, vlanGroup *models.VlanGroup) (*v4client.PaginatedVLANGroupList, error) {
+// getVlanGroup looks up the NetBox VLAN Group matching vlanGroup. Once the
+// VLAN Group is reserved, it is looked up by its NetBox id (vlanGroupId), so
+// that changing the site updates the existing VLAN Group instead of
+// reserving a new one. Otherwise, or if the VLAN Group was deleted in
+// NetBox, it is looked up by its unique (site, name) pair. NetBox only
+// enforces name (and slug) uniqueness within a scope, so name alone isn't
+// enough to identify a single group. When vlanGroup has no site, the result
+// is filtered to groups that also have no scope, since NetBox's site filter
+// has no "scope is unset" query option.
+func (c *NetboxCompositeClient) getVlanGroup(ctx context.Context, vlanGroup *models.VlanGroup, vlanGroupId int64) (*v4client.PaginatedVLANGroupList, error) {
+	if vlanGroupId != 0 {
+		if vlanGroupId > math.MaxInt32 {
+			return nil, fmt.Errorf("reconciliation of vlan groups with id's larger than 2147483647 is not supported")
+		}
+		resp, err := c.listVlanGroups(c.clientV4.IpamAPI.IpamVlanGroupsList(ctx).Id([]int32{int32(vlanGroupId)}))
+		if err != nil {
+			return nil, err
+		}
+		if len(resp.Results) > 0 {
+			return resp, nil
+		}
+	}
+
 	site := ""
 	if vlanGroup.Metadata != nil {
 		site = vlanGroup.Metadata.Site
@@ -165,6 +186,26 @@ func (c *NetboxCompositeClient) getVlanGroup(ctx context.Context, vlanGroup *mod
 		req = req.Site(int32(siteDetails.Id))
 	}
 
+	resp, err := c.listVlanGroups(req)
+	if err != nil {
+		return nil, err
+	}
+
+	if site == "" {
+		scopeless := make([]v4client.VLANGroup, 0, len(resp.Results))
+		for _, v := range resp.Results {
+			if !v.ScopeId.IsSet() || v.ScopeId.Get() == nil {
+				scopeless = append(scopeless, v)
+			}
+		}
+		resp.Results = scopeless
+		resp.Count = int32(len(scopeless))
+	}
+
+	return resp, nil
+}
+
+func (c *NetboxCompositeClient) listVlanGroups(req interfaces.IpamVlanGroupsListRequest) (resp *v4client.PaginatedVLANGroupList, err error) {
 	resp, httpResp, err := req.Execute()
 
 	if rawBody, ok := vlanGroupDecodeBugFallback(httpResp, err); ok {
@@ -204,17 +245,6 @@ func (c *NetboxCompositeClient) getVlanGroup(ctx context.Context, vlanGroup *mod
 
 	if err != nil {
 		return nil, utils.NetboxError("failed to fetch vlan group details", err)
-	}
-
-	if site == "" {
-		scopeless := make([]v4client.VLANGroup, 0, len(resp.Results))
-		for _, v := range resp.Results {
-			if !v.ScopeId.IsSet() || v.ScopeId.Get() == nil {
-				scopeless = append(scopeless, v)
-			}
-		}
-		resp.Results = scopeless
-		resp.Count = int32(len(scopeless))
 	}
 
 	return resp, nil

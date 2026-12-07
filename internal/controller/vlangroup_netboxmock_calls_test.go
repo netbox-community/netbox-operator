@@ -58,6 +58,13 @@ func mockVlanGroupListRequestByName(reqMock *mock_interfaces.MockIpamVlanGroupsL
 	reqMock.EXPECT().Name([]string{vlanGroupName}).Return(mockVlanGroupListRequest).MinTimes(1)
 }
 
+// mockVlanGroupListRequestById matches the lookup by NetBox id issued once
+// the vlan group is reserved (o.Status.VlanGroupId!=0). Whether the reconciler
+// runs again after the reservation depends on timing, so the call is optional.
+func mockVlanGroupListRequestById(reqMock *mock_interfaces.MockIpamVlanGroupsListRequest, catchUnexpectedParams chan error) {
+	reqMock.EXPECT().Id([]int32{vlanGroupId}).Return(mockVlanGroupListRequest).AnyTimes()
+}
+
 func mockVlanGroupListRequestExecuteEmpty(reqMock *mock_interfaces.MockIpamVlanGroupsListRequest, catchUnexpectedParams chan error) {
 	reqMock.EXPECT().Execute().
 		Return(mockedVlanGroupListEmpty(), &http.Response{StatusCode: 200, Body: http.NoBody}, nil).
@@ -117,6 +124,7 @@ func resetVlanGroupMockFunctions() {
 	mockVlanGroupIpamAPI.EXPECT().IpamVlanGroupsCreate(gomock.Any()).Times(0)
 	mockVlanGroupIpamAPI.EXPECT().IpamVlanGroupsUpdate(gomock.Any(), gomock.Any()).Times(0)
 	mockVlanGroupIpamAPI.EXPECT().IpamVlanGroupsDestroy(gomock.Any(), gomock.Any()).Times(0)
+	mockVlanGroupListRequest.EXPECT().Id(gomock.Any()).Times(0)
 	mockVlanGroupListRequest.EXPECT().Name(gomock.Any()).Times(0)
 	mockVlanGroupListRequest.EXPECT().Execute().Times(0)
 	mockVlanGroupCreateRequest.EXPECT().VLANGroupRequest(gomock.Any()).Times(0)

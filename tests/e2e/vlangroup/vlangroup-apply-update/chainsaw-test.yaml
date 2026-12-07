@@ -30,6 +30,12 @@ spec:
               status:
                 (conditions[?type == 'Ready']):
                   - status: 'True'
+    - name: Remember NetBox id
+      description: Stores the NetBox id in an annotation to check that the update doesn't reserve a new VLAN Group
+      try:
+        - script:
+            content: |-
+              kubectl annotate vlangroup vlangroup-apply-update -n $NAMESPACE e2e.netbox.dev/original-id=$(kubectl get vlangroup vlangroup-apply-update -n $NAMESPACE -o jsonpath='{.status.id}')
     - name: Update CR
       try:
         - apply:
@@ -48,9 +54,11 @@ spec:
                 description: "new description"
                 vidRangeStart: 350
                 vidRangeEnd: 359
+              (to_string(status.id) == metadata.annotations."e2e.netbox.dev/original-id"): true
               status:
                 (conditions[?type == 'Ready']):
-                  - status: 'True'
+                  - observedGeneration: 2
+                    status: 'True'
     - name: Cleanup events
       description: Events cleanup required to fix issues with failing tests that assert the wrong Error resource
       cleanup:

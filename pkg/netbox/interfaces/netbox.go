@@ -131,6 +131,7 @@ type IpamVlansDestroyRequest interface {
 }
 
 type IpamVlanGroupsListRequest interface {
+	Id(id []int32) IpamVlanGroupsListRequest
 	Name(name []string) IpamVlanGroupsListRequest
 	Site(site int32) IpamVlanGroupsListRequest
 	Execute() (*v4client.PaginatedVLANGroupList, *http.Response, error)

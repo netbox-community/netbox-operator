@@ -159,6 +159,132 @@ func TestVlanGroup(t *testing.T) {
 		assert.Equal(t, VlanGroupId, actual.Id)
 	})
 
+	t.Run("reserve new vlan group with non-text custom field", func(t *testing.T) {
+		mockIpamAPI := mock_interfaces.NewMockIpamAPI(ctrl)
+		mockCreateRequest := mock_interfaces.NewMockIpamVlanGroupsCreateRequest(ctrl)
+		mockListRequest := mock_interfaces.NewMockIpamVlanGroupsListRequest(ctrl)
+
+		mockIpamAPI.EXPECT().IpamVlanGroupsList(gomock.Any()).Return(mockListRequest)
+		mockListRequest.EXPECT().Name([]string{name}).Return(mockListRequest)
+		mockListRequest.EXPECT().Execute().Return(&v4client.PaginatedVLANGroupList{Results: []v4client.VLANGroup{}}, &http.Response{StatusCode: 200, Body: http.NoBody}, nil)
+
+		// capture the request to check the custom fields
+		var customFields map[string]interface{}
+		mockIpamAPI.EXPECT().IpamVlanGroupsCreate(gomock.Any()).Return(mockCreateRequest)
+		mockCreateRequest.EXPECT().
+			VLANGroupRequest(gomock.Any()).
+			Do(func(req v4client.VLANGroupRequest) { customFields = req.GetCustomFields() }).
+			Return(mockCreateRequest)
+		expectedResp := expectedVlanGroup()
+		mockCreateRequest.EXPECT().Execute().Return(&expectedResp, &http.Response{StatusCode: 201, Body: http.NoBody}, nil)
+
+		compositeClient := &NetboxCompositeClient{
+			clientV4: &NetboxClientV4{IpamAPI: mockIpamAPI},
+			clientV3: &NetboxClientV3{Extras: mockCustomFieldTypes(ctrl, map[string]string{"json": "json"})},
+		}
+
+		_, _, err := compositeClient.ReserveOrUpdateVlanGroup(context.TODO(),
+			&models.VlanGroup{
+				Name: name,
+				Metadata: &models.NetboxMetadata{
+					Custom: map[string]string{"json": `{"key": "value"}`},
+				},
+			}, &netboxv1.VlanGroup{})
+
+		AssertNil(t, err)
+		assert.Equal(t, map[string]interface{}{"json": map[string]interface{}{"key": "value"}}, customFields)
+	})
+
+	t.Run("update reserved vlan group by id when site changes", func(t *testing.T) {
+		mockIpamAPI := mock_interfaces.NewMockIpamAPI(ctrl)
+		mockDcim := mock_interfaces.NewMockDcimInterface(ctrl)
+		mockListRequest := mock_interfaces.NewMockIpamVlanGroupsListRequest(ctrl)
+		mockUpdateRequest := mock_interfaces.NewMockIpamVlanGroupsUpdateRequest(ctrl)
+
+		newSiteId := int64(4)
+		newSiteName := "Site2"
+		dcimListInput := dcim.NewDcimSitesListParams().WithName(&newSiteName)
+		dcimListOutput := &dcim.DcimSitesListOK{
+			Payload: &dcim.DcimSitesListOKBody{
+				Results: []*netboxModels.Site{
+					{ID: newSiteId, Name: &newSiteName, Slug: &newSiteName},
+				},
+			},
+		}
+		mockDcim.EXPECT().DcimSitesList(dcimListInput, nil).Return(dcimListOutput, nil).AnyTimes()
+
+		// the vlan group is still scoped to the old site in NetBox, so it has
+		// to be looked up by its id and not by (new site, name)
+		existing := expectedVlanGroup()
+		oldSiteId := int32(siteId)
+		existing.ScopeId = *v4client.NewNullableInt32(&oldSiteId)
+
+		mockIpamAPI.EXPECT().IpamVlanGroupsList(gomock.Any()).Return(mockListRequest)
+		mockListRequest.EXPECT().Id([]int32{VlanGroupId}).Return(mockListRequest)
+		mockListRequest.EXPECT().Execute().Return(&v4client.PaginatedVLANGroupList{Results: []v4client.VLANGroup{existing}}, &http.Response{StatusCode: 200, Body: http.NoBody}, nil)
+
+		// capture the request to check the scope
+		var scopeId int32
+		mockIpamAPI.EXPECT().IpamVlanGroupsUpdate(gomock.Any(), VlanGroupId).Return(mockUpdateRequest)
+		mockUpdateRequest.EXPECT().
+			VLANGroupRequest(gomock.Any()).
+			Do(func(req v4client.VLANGroupRequest) { scopeId = req.GetScopeId() }).
+			Return(mockUpdateRequest)
+		updated := expectedVlanGroup()
+		mockUpdateRequest.EXPECT().Execute().Return(&updated, &http.Response{StatusCode: 200, Body: http.NoBody}, nil)
+
+		compositeClient := &NetboxCompositeClient{
+			clientV4: &NetboxClientV4{IpamAPI: mockIpamAPI},
+			clientV3: &NetboxClientV3{Dcim: mockDcim},
+		}
+
+		actual, isUpToDate, err := compositeClient.ReserveOrUpdateVlanGroup(
+			context.TODO(),
+			&models.VlanGroup{
+				Name:     name,
+				Metadata: &models.NetboxMetadata{Site: newSiteName},
+			},
+			&netboxv1.VlanGroup{Status: netboxv1.VlanGroupStatus{VlanGroupId: int64(VlanGroupId)}})
+
+		AssertNil(t, err)
+		assert.False(t, isUpToDate)
+		assert.Equal(t, VlanGroupId, actual.Id)
+		assert.Equal(t, int32(newSiteId), scopeId)
+	})
+
+	t.Run("reserve new vlan group when reserved one was deleted in netbox", func(t *testing.T) {
+		mockIpamAPI := mock_interfaces.NewMockIpamAPI(ctrl)
+		mockIdListRequest := mock_interfaces.NewMockIpamVlanGroupsListRequest(ctrl)
+		mockNameListRequest := mock_interfaces.NewMockIpamVlanGroupsListRequest(ctrl)
+		mockCreateRequest := mock_interfaces.NewMockIpamVlanGroupsCreateRequest(ctrl)
+
+		gomock.InOrder(
+			mockIpamAPI.EXPECT().IpamVlanGroupsList(gomock.Any()).Return(mockIdListRequest),
+			mockIpamAPI.EXPECT().IpamVlanGroupsList(gomock.Any()).Return(mockNameListRequest),
+		)
+		mockIdListRequest.EXPECT().Id([]int32{VlanGroupId}).Return(mockIdListRequest)
+		mockIdListRequest.EXPECT().Execute().Return(&v4client.PaginatedVLANGroupList{Results: []v4client.VLANGroup{}}, &http.Response{StatusCode: 200, Body: http.NoBody}, nil)
+		mockNameListRequest.EXPECT().Name([]string{name}).Return(mockNameListRequest)
+		mockNameListRequest.EXPECT().Execute().Return(&v4client.PaginatedVLANGroupList{Results: []v4client.VLANGroup{}}, &http.Response{StatusCode: 200, Body: http.NoBody}, nil)
+
+		mockIpamAPI.EXPECT().IpamVlanGroupsCreate(gomock.Any()).Return(mockCreateRequest)
+		mockCreateRequest.EXPECT().VLANGroupRequest(gomock.Any()).Return(mockCreateRequest)
+		created := expectedVlanGroup()
+		created.Id = VlanGroupId + 1
+		mockCreateRequest.EXPECT().Execute().Return(&created, &http.Response{StatusCode: 201, Body: http.NoBody}, nil)
+
+		compositeClient := &NetboxCompositeClient{clientV4: &NetboxClientV4{IpamAPI: mockIpamAPI}}
+
+		actual, isUpToDate, err := compositeClient.ReserveOrUpdateVlanGroup(
+			context.TODO(),
+			&models.VlanGroup{Name: name},
+			&netboxv1.VlanGroup{Status: netboxv1.VlanGroupStatus{VlanGroupId: int64(VlanGroupId)}})
+
+		AssertNil(t, err)
+		assert.False(t, isUpToDate)
+		assert.Equal(t, VlanGroupId+1, actual.Id)
+	})
+
 	t.Run("skip update when up to date", func(t *testing.T) {
 		mockIpamAPI := mock_interfaces.NewMockIpamAPI(ctrl)
 		mockListRequest := mock_interfaces.NewMockIpamVlanGroupsListRequest(ctrl)

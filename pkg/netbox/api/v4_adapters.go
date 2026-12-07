@@ -272,6 +272,11 @@ type ipamVlanGroupsListRequestAdapter struct {
 	req v4client.ApiIpamVlanGroupsListRequest
 }
 
+func (a *ipamVlanGroupsListRequestAdapter) Id(id []int32) interfaces.IpamVlanGroupsListRequest {
+	a.req = a.req.Id(id)
+	return a
+}
+
 func (a *ipamVlanGroupsListRequestAdapter) Name(name []string) interfaces.IpamVlanGroupsListRequest {
 	a.req = a.req.Name(name)
 	return a

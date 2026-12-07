@@ -1261,6 +1261,20 @@ func (mr *MockIpamVlanGroupsListRequestMockRecorder) Execute() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Execute", reflect.TypeOf((*MockIpamVlanGroupsListRequest)(nil).Execute))
 }
 
+// Id mocks base method.
+func (m *MockIpamVlanGroupsListRequest) Id(id []int32) interfaces.IpamVlanGroupsListRequest {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Id", id)
+	ret0, _ := ret[0].(interfaces.IpamVlanGroupsListRequest)
+	return ret0
+}
+
+// Id indicates an expected call of Id.
+func (mr *MockIpamVlanGroupsListRequestMockRecorder) Id(id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Id", reflect.TypeOf((*MockIpamVlanGroupsListRequest)(nil).Id), id)
+}
+
 // Name mocks base method.
 func (m *MockIpamVlanGroupsListRequest) Name(name []string) interfaces.IpamVlanGroupsListRequest {
 	m.ctrl.T.Helper()
