@@ -72,7 +72,7 @@ func IgnoreDomainError(reconcileRes ctrl.Result, err error) (ctrl.Result, error)
 	if reconcileRes.RequeueAfter > 0 {
 		return ctrl.Result{RequeueAfter: reconcileRes.RequeueAfter}, nil
 	}
-	return ctrl.Result{Requeue: true}, nil
+	return ctrl.Result{Requeue: true}, nil //nolint:staticcheck // using deprecated API until controller-runtime migration is complete
 }
 
 // excludeDomainErrors unwraps a (possibly joined) error and returns only the

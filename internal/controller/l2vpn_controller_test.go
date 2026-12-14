@@ -283,7 +283,7 @@ var _ = Describe("L2VPN updateStatus", func() {
 		result, err := reconciler.updateStatus(context.Background(), obj, statusBase, ctrl.Result{}, NewDomainError("reserve failed"))
 
 		Expect(err).NotTo(HaveOccurred())
-		Expect(result).To(Equal(ctrl.Result{Requeue: true}))
+		Expect(result).To(Equal(ctrl.Result{Requeue: true})) //nolint:staticcheck // using deprecated API until controller-runtime migration is complete
 
 		cond := apismeta.FindStatusCondition(obj.Status.Conditions, netboxv1.ConditionL2VPNReadyFalse.Type)
 		Expect(cond).NotTo(BeNil())
@@ -298,7 +298,7 @@ var _ = Describe("L2VPN updateStatus", func() {
 		result, err := reconciler.updateStatus(context.Background(), obj, statusBase, ctrl.Result{}, NewDomainError("reserve failed"))
 
 		Expect(err).NotTo(HaveOccurred())
-		Expect(result).To(Equal(ctrl.Result{Requeue: true}))
+		Expect(result).To(Equal(ctrl.Result{Requeue: true})) //nolint:staticcheck // using deprecated API until controller-runtime migration is complete
 	})
 
 	It("returns only the later patch error when it happens after a domain error", func() {

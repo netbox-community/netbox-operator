@@ -97,7 +97,7 @@ func (r *IpRangeClaimReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		}
 
 		// requeue if owned iprange was still found
-		return ctrl.Result{Requeue: true}, nil
+		return ctrl.Result{Requeue: true}, nil //nolint:staticcheck // using deprecated API until controller-runtime migration is complete
 	}
 
 	// Defer status update to ensure it happens regardless of how we exit

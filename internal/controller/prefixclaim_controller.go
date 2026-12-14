@@ -177,7 +177,7 @@ func (r *PrefixClaimReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		// Prefix CR. Without this early return the Prefix controller can race
 		// and read an empty SelectedParentPrefix, producing a spurious
 		// "the parent prefix is not selected" error.
-		return ctrl.Result{Requeue: true}, nil
+		return ctrl.Result{Requeue: true}, nil //nolint:staticcheck // using deprecated API until controller-runtime migration is complete
 	}
 
 	// 2. check if the matching Prefix object exists
