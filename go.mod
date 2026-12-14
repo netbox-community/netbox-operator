@@ -5,7 +5,7 @@ module github.com/netbox-community/netbox-operator
 
 go 1.26.7
 
-toolchain go1.26.11
+toolchain go1.27.5
 
 require (
 	github.com/go-logr/logr v1.4.4
@@ -21,7 +21,7 @@ require (
 	github.com/sirupsen/logrus v1.10.2
 	github.com/spf13/viper v1.21.0
 	github.com/stretchr/testify v1.12.1
-	github.com/swisscom/leaselocker v0.4.41
+	github.com/swisscom/leaselocker v0.4.42
 	go.uber.org/mock v0.6.0
 	go.uber.org/zap v1.28.0
 	golang.org/x/mod v0.44.0

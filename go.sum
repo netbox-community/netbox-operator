@@ -201,8 +201,8 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/subosito/gotenv v1.6.0 h1:9NlTDc1FTs4qu0DDq7AEtTPNw6SVm7uBMsUCUjABIf8=
 github.com/subosito/gotenv v1.6.0/go.mod h1:Dk4QP5c2W3ibzajGcXpNraDfq2IrhjMIvMSWPKKo0FU=
-github.com/swisscom/leaselocker v0.4.41 h1:RonzM2YqkDK/pU4P9oBwnygY+ytTKX5Bzkj3sF1L5nk=
-github.com/swisscom/leaselocker v0.4.41/go.mod h1:UAkTl+VbrKuUt/T7F3SEeVCtPm6mSubcMU5azElE8P8=
+github.com/swisscom/leaselocker v0.4.42 h1:ChPZdEhYb0bp4WexK74CdXYBfY7UEPuko/5aOe1tvHw=
+github.com/swisscom/leaselocker v0.4.42/go.mod h1:knhhxu/nMaOdoAWot2MqYasnmQHBglX7eIDyHaa+KmQ=
 github.com/tidwall/gjson v1.21.3 h1:bYKfzcNCbYJyQCX44C/UlsyOWjKG4rg9hYh91T7ciyk=
 github.com/tidwall/gjson v1.21.3/go.mod h1:2lzFEfO3s+sujI1DYgqJRVT9q7qPeyGqJR4dB42gOO4=
 github.com/tidwall/match v1.2.0 h1:0pt8FlkOwjN2fPt4bIl4BoNxb98gGHN2ObFEDkrfZnM=
