@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.3.2] - 2026-12-14
+
+<!-- Release notes generated using configuration in .github/release.yml at 7a1e5fee6833183d7b3000b9e74dda3da70ffc67 -->
+
+## What's Changed
+### Contributions
+* Build(deps): bump the go-dependencies group with 28 updates by @dependabot[bot] in https://github.com/netbox-community/netbox-operator/pull/683
+
+
+**Full Changelog**: https://github.com/netbox-community/netbox-operator/compare/v0.3.1...v0.3.2
+
+[Full Release](https://github.com/netbox-community/netbox-operator/releases/tag/v0.3.2)
+
+---
+
 ## [v0.3.1] - 2026-12-07
 
 <!-- Release notes generated using configuration in .github/release.yml at b50c00012189b9629f6b22abefe02879345d6fe5 -->
