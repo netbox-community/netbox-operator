@@ -46,10 +46,9 @@ func (c *NetboxCompositeClient) ReserveOrUpdateVlan(ctx context.Context, vlan *m
 
 	if vlan.Metadata != nil {
 		desiredVlan.SetComments(vlan.Metadata.Comments + warningComment)
-		// Convert map[string]string to map[string]interface{}
-		customFields := make(map[string]interface{}, len(vlan.Metadata.Custom))
-		for k, v := range vlan.Metadata.Custom {
-			customFields[k] = v
+		customFields, err := c.convertCustomFields(vlan.Metadata.Custom)
+		if err != nil {
+			return nil, false, err
 		}
 		desiredVlan.SetCustomFields(customFields)
 		desiredVlan.SetDescription(TruncateDescription(vlan.Metadata.Description))

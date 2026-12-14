@@ -12,6 +12,7 @@ resources:
   - netbox_v1_vlanclaim.yaml
   - netbox_v1_vlanclaim_range.yaml
   - netbox_v1_vlan.yaml
+  - netbox_v1_vlangroup.yaml
   - netbox_v1_asn.yaml
   - netbox_v1_asnclaim.yaml
   - netbox_v1_l2vpnclaim.yaml

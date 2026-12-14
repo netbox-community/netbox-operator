@@ -31,6 +31,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apismeta "k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/rest"
@@ -87,6 +88,11 @@ func (r *VlanClaimReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 			if !apierrors.IsNotFound(err) {
 				return ctrl.Result{}, err
 			}
+			return ctrl.Result{}, removeFinalizer(ctx, r.Client, o, VlanClaimFinalizerName)
+		}
+
+		// leave a vlan with the claim's name untouched if it isn't controlled by this claim
+		if !metav1.IsControlledBy(vlan, o) {
 			return ctrl.Result{}, removeFinalizer(ctx, r.Client, o, VlanClaimFinalizerName)
 		}
 
@@ -213,6 +219,12 @@ func (r *VlanClaimReconciler) updateStatus(ctx context.Context, claim *netboxv1.
 			return result, err
 		}
 		err = fmt.Errorf("failed to get Vlan for status update: %w", err)
+		return result, err
+	}
+
+	// a vlan with the claim's name controlled by another owner doesn't reflect the state of this claim
+	if !metav1.IsControlledBy(vlan, claim) {
+		r.EventStatusRecorder.Report(ctx, claim, netboxv1.ConditionVlanClaimReadyFalse, corev1.EventTypeWarning, reconcileErr)
 		return result, err
 	}
 
