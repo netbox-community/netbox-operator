@@ -95,7 +95,7 @@ func (r *L2VPNClaimReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		}
 
 		// requeue if owned l2vpn was still found
-		return ctrl.Result{Requeue: true}, nil
+		return ctrl.Result{Requeue: true}, nil //nolint:staticcheck // using deprecated API until controller-runtime migration is complete
 	}
 
 	// Defer status update to ensure it happens regardless of how we exit
